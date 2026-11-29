@@ -22,7 +22,7 @@ struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            theme: 1,
+            theme: 0,
             icon_theme: 0,
             font_size: 18.0,
             line_spacing: 1.35,
@@ -94,6 +94,8 @@ pub struct BiblioApp {
     show_shortcuts: bool,
     updater: std::sync::Arc<std::sync::Mutex<crate::update::UpdateState>>,
     startup_checked: bool,
+    filter: usize,
+    search: String,
 }
 
 impl BiblioApp {
@@ -118,6 +120,8 @@ impl BiblioApp {
             show_shortcuts: false,
             updater: crate::update::UpdateState::new(),
             startup_checked: false,
+            filter: 0,
+            search: String::new(),
             settings,
         };
         if let Some(p) = app.settings.last_media.clone() {
@@ -193,57 +197,118 @@ impl BiblioApp {
 
     fn sidebar(&mut self, ui: &mut egui::Ui) {
         let icon_theme = IconTheme::from_index(self.settings.icon_theme);
+        let accent = self.accent();
         egui::Panel::left("sidebar")
             .resizable(false)
-            .exact_size(212.0)
+            .exact_size(228.0)
             .show(ui, |ui| {
-                ui.add_space(14.0);
+                ui.add_space(18.0);
+                // Brand lockup: leaf mark + serif wordmark.
                 ui.horizontal(|ui| {
-                    ui.add_space(6.0);
-                    ui.label(egui::RichText::new("Biblio").size(22.0).strong());
+                    ui.add_space(8.0);
+                    let (rect, _) = ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::hover());
+                    ui.painter().circle_filled(rect.center(), 13.0, accent);
+                    ui.painter().circle_filled(
+                        rect.center() + egui::vec2(3.0, -3.0),
+                        6.0,
+                        ui.visuals().panel_fill,
+                    );
+                    ui.label(egui::RichText::new("Biblio").size(23.0).strong());
                 });
                 ui.add_space(2.0);
                 ui.horizontal(|ui| {
-                    ui.add_space(8.0);
+                    ui.add_space(10.0);
                     ui.label(
                         egui::RichText::new(format!("v{}", env!("CARGO_PKG_VERSION")))
                             .size(11.0)
                             .weak(),
                     );
                 });
+                ui.add_space(18.0);
+                self.sidebar_group(ui, icon_theme, "YOUR SPACE", &[Tab::Library, Tab::Player]);
                 ui.add_space(14.0);
-
-                for tab in Tab::ALL {
-                    let selected = self.tab == tab;
-                    let label = format!("  {}   {}", tab.glyph(icon_theme), tab.label());
-                    let text = egui::RichText::new(label).size(15.0);
-                    let resp = ui.add_sized(
-                        [ui.available_width(), 34.0],
-                        egui::Button::selectable(selected, text),
-                    );
-                    let resp = resp.on_hover_text(format!(
-                        "{}  ({})",
-                        tab.hint(),
-                        format!("{:?}", tab.shortcut())
-                    ));
-                    if resp.clicked() {
-                        self.tab = tab;
-                    }
-                }
+                self.sidebar_group(
+                    ui,
+                    icon_theme,
+                    "BROWSE",
+                    &[Tab::Reader, Tab::Manga, Tab::Youtube],
+                );
+                ui.add_space(14.0);
+                self.sidebar_group(ui, icon_theme, "APP", &[Tab::Settings]);
 
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                    ui.add_space(10.0);
+                    ui.add_space(12.0);
                     if ui.small_button("Keyboard shortcuts").clicked() {
                         self.show_shortcuts = !self.show_shortcuts;
                     }
-                    ui.separator();
-                    ui.horizontal(|ui| {
-                        ui.add_space(6.0);
-                        ui.label(egui::RichText::new(&self.status).size(11.0).weak());
-                    });
-                    ui.add_space(4.0);
+                    ui.add_space(6.0);
+                    let dark = Theme::from_index(self.settings.theme).dark();
+                    let toggle = if dark { "Light theme" } else { "Dark theme" };
+                    if ui.small_button(toggle).clicked() {
+                        self.settings.theme = if dark { 0 } else { 1 };
+                        self.settings.save();
+                    }
+                    ui.add_space(6.0);
+                    ui.label(egui::RichText::new(&self.status).size(11.0).weak());
+                    ui.add_space(6.0);
                 });
             });
+    }
+
+    fn sidebar_group(&mut self, ui: &mut egui::Ui, icon_theme: IconTheme, title: &str, tabs: &[Tab]) {
+        ui.horizontal(|ui| {
+            ui.add_space(10.0);
+            ui.label(egui::RichText::new(title).size(10.0).weak().strong());
+        });
+        ui.add_space(4.0);
+        for tab in tabs {
+            let selected = self.tab == *tab;
+            let label = format!("  {}   {}", tab.glyph(icon_theme), tab.label());
+            let mut text = egui::RichText::new(label).size(14.5);
+            if selected {
+                text = text.color(self.accent());
+            }
+            let resp = ui.add_sized(
+                [ui.available_width() - 4.0, 32.0],
+                egui::Button::selectable(selected, text),
+            );
+            let resp = resp.on_hover_text(tab.hint());
+            if resp.clicked() {
+                self.tab = *tab;
+            }
+        }
+    }
+
+    fn top_bar(&mut self, ui: &mut egui::Ui) {
+        let accent = self.accent();
+        egui::Panel::top("topbar").show(ui, |ui| {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("Biblio").size(13.0).weak());
+                ui.label(egui::RichText::new("/").size(13.0).weak());
+                ui.label(egui::RichText::new(self.tab.label()).size(13.0).strong());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .add(egui::Button::new(egui::RichText::new("Add").color(egui::Color32::WHITE)).fill(accent))
+                        .clicked()
+                    {
+                        self.open_media();
+                    }
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.search)
+                            .hint_text("Search titles")
+                            .desired_width(200.0),
+                    );
+                });
+            });
+            ui.add_space(6.0);
+        });
+    }
+
+    fn accent(&self) -> egui::Color32 {
+        let p = Theme::from_index(self.settings.theme).palette();
+        egui::Color32::from_rgb(p.accent[0], p.accent[1], p.accent[2])
     }
 
     fn dashboard_card(
@@ -270,106 +335,168 @@ impl BiblioApp {
     }
 
     fn library_tab(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(6.0);
-        ui.label(egui::RichText::new("Your library").size(26.0).strong());
-        ui.label(egui::RichText::new("Open something to begin, or pick up where you left off.").weak());
+        let p = Theme::from_index(self.settings.theme).palette();
+        let accent = egui::Color32::from_rgb(p.accent[0], p.accent[1], p.accent[2]);
+        let soft = egui::Color32::from_rgb(p.soft[0], p.soft[1], p.soft[2]);
+        let muted = egui::Color32::from_rgb(p.muted[0], p.muted[1], p.muted[2]);
+
+        // Welcome row
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(egui::RichText::new("Your library").size(30.0).strong());
+                ui.label(
+                    egui::RichText::new("Open something to begin, or pick up where you left off.")
+                        .size(13.0)
+                        .color(muted),
+                );
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .add(egui::Button::new(egui::RichText::new("+  Add media").color(egui::Color32::WHITE)).fill(accent))
+                    .clicked()
+                {
+                    self.open_media();
+                }
+            });
+        });
+
         ui.add_space(16.0);
 
-        let mut open_media = false;
-        let mut open_book = false;
-        let mut open_manga = false;
+        // Hero card
+        egui::Frame::NONE
+            .fill(soft)
+            .corner_radius(egui::CornerRadius::same(18))
+            .inner_margin(egui::Margin::same(20))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(egui::RichText::new("A quieter way to read and listen").size(20.0).strong());
+                ui.label(
+                    egui::RichText::new("Audiobooks, ebooks, comics and video, with chapters and a warm reading room.")
+                        .size(13.0)
+                        .color(muted),
+                );
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Open book").clicked() {
+                        self.open_book();
+                    }
+                    if ui.button("Open manga").clicked() {
+                        self.open_manga();
+                    }
+                    if ui.button("YouTube").clicked() {
+                        self.tab = Tab::Youtube;
+                    }
+                });
+            });
+
+        ui.add_space(16.0);
+
+        // Filter chips
+        let filters = ["All", "Audiobooks", "Ebooks", "Videos", "Music", "Manga", "Documents", "YouTube"];
         ui.horizontal_wrapped(|ui| {
-            if Self::dashboard_card(
-                ui,
-                "Audiobooks & video",
-                "m4b, m4a, mp3, mp4, mkv and more, with chapter detection.",
-                "Open media",
-            ) {
-                open_media = true;
-            }
-            if Self::dashboard_card(
-                ui,
-                "Books",
-                "EPUB with table of contents, PDF, and TXT/Markdown.",
-                "Open book",
-            ) {
-                open_book = true;
-            }
-            if Self::dashboard_card(
-                ui,
-                "Manga & comics",
-                "CBZ/ZIP archives or a folder of images.",
-                "Open manga",
-            ) {
-                open_manga = true;
-            }
-            if Self::dashboard_card(
-                ui,
-                "YouTube",
-                "Stream a video by URL ad-free via yt-dlp.",
-                "Open YouTube",
-            ) {
-                self.tab = Tab::Youtube;
+            for (i, name) in filters.iter().enumerate() {
+                let sel = self.filter == i;
+                let mut text = egui::RichText::new(*name).size(12.5);
+                if sel {
+                    text = text.color(egui::Color32::WHITE);
+                }
+                let btn = if sel {
+                    egui::Button::new(text).fill(accent)
+                } else {
+                    egui::Button::new(text).fill(soft)
+                };
+                if ui.add(btn).clicked() {
+                    self.filter = i;
+                }
             }
         });
-        if open_media {
-            self.open_media();
-        }
-        if open_book {
-            self.open_book();
-        }
-        if open_manga {
-            self.open_manga();
-        }
 
-        ui.add_space(18.0);
-        ui.separator();
+        ui.add_space(16.0);
+        ui.label(egui::RichText::new("Continue where you left off").size(17.0).strong());
         ui.add_space(8.0);
-        ui.label(egui::RichText::new("Continue").size(17.0).strong());
-        ui.add_space(6.0);
 
         let mut go = None;
-        if let Some(p) = &self.player.path {
-            let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("media");
-            if ui
-                .selectable_label(
-                    false,
-                    format!("\u{25B6}  {name}  ({} chapters)", self.player.chapters.len()),
-                )
-                .clicked()
-            {
-                go = Some(Tab::Player);
+        let mut any = false;
+        ui.horizontal_wrapped(|ui| {
+            if let Some(pth) = &self.player.path {
+                let name = pth.file_name().and_then(|s| s.to_str()).unwrap_or("media").to_string();
+                any = true;
+                if Self::cover_card(ui, accent, "\u{266B}", &name, &format!("{} chapters", self.player.chapters.len()), "Audiobook") {
+                    go = Some(Tab::Player);
+                }
             }
-        }
-        if !self.book.chapters.is_empty() {
-            if ui
-                .selectable_label(
-                    false,
-                    format!("\u{1F4D6}  {}  ({} chapters)", self.book.title, self.book.chapters.len()),
-                )
-                .clicked()
-            {
-                go = Some(Tab::Reader);
+            if !self.book.chapters.is_empty() {
+                any = true;
+                let title = self.book.title.clone();
+                if Self::cover_card(ui, accent, "\u{1F4D6}", &title, &format!("{} chapters", self.book.chapters.len()), "Ebook") {
+                    go = Some(Tab::Reader);
+                }
             }
-        }
-        if !self.manga.pages.is_empty() {
-            if ui
-                .selectable_label(
-                    false,
-                    format!("\u{1F5BC}  {}  ({} pages)", self.manga.title, self.manga.pages.len()),
-                )
-                .clicked()
-            {
-                go = Some(Tab::Manga);
+            if !self.manga.pages.is_empty() {
+                any = true;
+                let title = self.manga.title.clone();
+                if Self::cover_card(ui, accent, "\u{1F5BC}", &title, &format!("{} pages", self.manga.pages.len()), "Manga") {
+                    go = Some(Tab::Manga);
+                }
             }
-        }
-        if self.player.path.is_none() && self.book.chapters.is_empty() && self.manga.pages.is_empty()
-        {
-            ui.label(egui::RichText::new("Nothing opened yet.").weak());
+        });
+
+        if !any {
+            ui.add_space(8.0);
+            egui::Frame::NONE
+                .fill(soft)
+                .corner_radius(egui::CornerRadius::same(16))
+                .inner_margin(egui::Margin::same(22))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.vertical_centered(|ui| {
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new("Nothing open yet").size(15.0).strong());
+                        ui.label(
+                            egui::RichText::new("Add an audiobook, book, comic or YouTube link to fill your shelf.")
+                                .size(12.5)
+                                .color(muted),
+                        );
+                        ui.add_space(8.0);
+                        if ui.add(egui::Button::new("Add media").fill(accent)).clicked() {
+                            self.open_media();
+                        }
+                        ui.add_space(4.0);
+                    });
+                });
         }
         if let Some(t) = go {
             self.tab = t;
         }
+    }
+
+    fn cover_card(ui: &mut egui::Ui, accent: egui::Color32, glyph: &str, title: &str, meta: &str, kind: &str) -> bool {
+        let mut clicked = false;
+        let p = ui.visuals().clone();
+        egui::Frame::NONE
+            .fill(p.extreme_bg_color)
+            .corner_radius(egui::CornerRadius::same(14))
+            .inner_margin(egui::Margin::same(12))
+            .show(ui, |ui| {
+                ui.set_width(180.0);
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(156.0, 84.0), egui::Sense::hover());
+                ui.painter().rect_filled(rect, egui::CornerRadius::same(10), accent.linear_multiply(0.85));
+                ui.painter().text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    glyph,
+                    egui::FontId::proportional(30.0),
+                    egui::Color32::WHITE,
+                );
+                ui.add_space(8.0);
+                ui.label(egui::RichText::new(kind).size(10.5).color(accent));
+                ui.label(egui::RichText::new(title).size(14.0).strong());
+                ui.label(egui::RichText::new(meta).size(11.5).weak());
+                if ui.small_button("Open").clicked() {
+                    clicked = true;
+                }
+            });
+        clicked
     }
 
     fn player_tab(&mut self, ui: &mut egui::Ui) {
@@ -906,6 +1033,7 @@ impl eframe::App for BiblioApp {
 
         self.handle_shortcuts(&ctx);
         self.sidebar(ui);
+        self.top_bar(ui);
 
         egui::Panel::bottom("statusbar").show(ui, |ui| {
             ui.add_space(2.0);
