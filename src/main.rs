@@ -1,5 +1,6 @@
 mod app;
 mod chapters;
+mod fonts;
 mod icon;
 mod manga;
 mod media;

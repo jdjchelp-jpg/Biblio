@@ -101,6 +101,7 @@ pub struct BiblioApp {
 impl BiblioApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let settings = Settings::load();
+        crate::fonts::install(&cc.egui_ctx);
         Theme::from_index(settings.theme).apply(&cc.egui_ctx);
         let mut app = Self {
             tab: Tab::Library,
@@ -255,7 +256,7 @@ impl BiblioApp {
             });
     }
 
-    fn sidebar_group(&mut self, ui: &mut egui::Ui, icon_theme: IconTheme, title: &str, tabs: &[Tab]) {
+    fn sidebar_group(&mut self, ui: &mut egui::Ui, _icon_theme: IconTheme, title: &str, tabs: &[Tab]) {
         ui.horizontal(|ui| {
             ui.add_space(10.0);
             ui.label(egui::RichText::new(title).size(10.0).weak().strong());
@@ -263,14 +264,31 @@ impl BiblioApp {
         ui.add_space(4.0);
         for tab in tabs {
             let selected = self.tab == *tab;
-            let label = format!("  {}   {}", tab.glyph(icon_theme), tab.label());
-            let mut text = egui::RichText::new(label).size(14.5);
-            if selected {
-                text = text.color(self.accent());
-            }
-            let resp = ui.add_sized(
-                [ui.available_width() - 4.0, 32.0],
-                egui::Button::selectable(selected, text),
+            let accent = self.accent();
+            let full = ui.available_width() - 4.0;
+            let (rect, resp) = ui.allocate_exact_size(egui::vec2(full, 34.0), egui::Sense::click());
+            let hovered = resp.hovered();
+            let bg = if selected {
+                ui.visuals().selection.bg_fill.linear_multiply(0.55)
+            } else if hovered {
+                ui.visuals().widgets.hovered.weak_bg_fill
+            } else {
+                egui::Color32::TRANSPARENT
+            };
+            ui.painter().rect_filled(rect, egui::CornerRadius::same(9), bg);
+            let icon_color = if selected { accent } else { ui.visuals().text_color() };
+            let icon_rect = egui::Rect::from_min_size(
+                egui::pos2(rect.left() + 12.0, rect.center().y - 9.0),
+                egui::vec2(18.0, 18.0),
+            );
+            crate::icon::paint(ui.painter(), icon_rect, tab.icon(), icon_color, 1.9);
+            let text_color = if selected { accent } else { ui.visuals().text_color() };
+            ui.painter().text(
+                egui::pos2(rect.left() + 40.0, rect.center().y),
+                egui::Align2::LEFT_CENTER,
+                tab.label(),
+                egui::FontId::proportional(14.0),
+                text_color,
             );
             let resp = resp.on_hover_text(tab.hint());
             if resp.clicked() {
@@ -282,28 +300,85 @@ impl BiblioApp {
     fn top_bar(&mut self, ui: &mut egui::Ui) {
         let accent = self.accent();
         egui::Panel::top("topbar").show(ui, |ui| {
-            ui.add_space(6.0);
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
-                ui.add_space(6.0);
+                ui.add_space(10.0);
                 ui.label(egui::RichText::new("Biblio").size(13.0).weak());
                 ui.label(egui::RichText::new("/").size(13.0).weak());
-                ui.label(egui::RichText::new(self.tab.label()).size(13.0).strong());
+                ui.label(egui::RichText::new(self.tab.label()).size(13.0).color(accent));
+
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .add(egui::Button::new(egui::RichText::new("Add").color(egui::Color32::WHITE)).fill(accent))
-                        .clicked()
-                    {
+                    ui.add_space(10.0);
+                    // Green Add button with a drawn plus.
+                    let (rect, resp) = ui.allocate_exact_size(egui::vec2(96.0, 34.0), egui::Sense::click());
+                    ui.painter().rect_filled(rect, egui::CornerRadius::same(9), accent);
+                    let plus = egui::Rect::from_center_size(
+                        egui::pos2(rect.left() + 20.0, rect.center().y),
+                        egui::vec2(15.0, 15.0),
+                    );
+                    crate::icon::paint(ui.painter(), plus, crate::icon::Icon::Plus, egui::Color32::WHITE, 2.0);
+                    ui.painter().text(
+                        egui::pos2(rect.left() + 34.0, rect.center().y),
+                        egui::Align2::LEFT_CENTER,
+                        "Add",
+                        egui::FontId::proportional(13.5),
+                        egui::Color32::WHITE,
+                    );
+                    if resp.on_hover_text("Open media, book or manga").clicked() {
                         self.open_media();
                     }
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.search)
-                            .hint_text("Search titles")
-                            .desired_width(200.0),
+
+                    // Search field with a drawn magnifier and key hint.
+                    let search_w = 210.0;
+                    let resp = ui.add_sized(
+                        [search_w, 34.0],
+                        egui::TextEdit::singleline(&mut self.search).hint_text("Search titles"),
                     );
+                    let mag = egui::Rect::from_center_size(
+                        egui::pos2(resp.rect.left() + 16.0, resp.rect.center().y),
+                        egui::vec2(14.0, 14.0),
+                    );
+                    crate::icon::paint(ui.painter(), mag, crate::icon::Icon::Search, ui.visuals().weak_text_color(), 1.8);
+                    if self.search.is_empty() {
+                        let pill = egui::Rect::from_center_size(
+                            egui::pos2(resp.rect.right() - 18.0, resp.rect.center().y),
+                            egui::vec2(22.0, 18.0),
+                        );
+                        ui.painter().rect_filled(pill, egui::CornerRadius::same(5), ui.visuals().faint_bg_color);
+                        ui.painter().text(
+                            pill.center(),
+                            egui::Align2::CENTER_CENTER,
+                            "/",
+                            egui::FontId::monospace(11.0),
+                            ui.visuals().weak_text_color(),
+                        );
+                    }
                 });
             });
-            ui.add_space(6.0);
+            ui.add_space(8.0);
         });
+    }
+
+    fn today() -> String {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let days = secs / 86_400;
+        // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+        let z = days as i64 + 719_468;
+        let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+        let doe = z - era * 146_097;
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let y = yoe + era * 400;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let d = doy - (153 * mp + 2) / 5 + 1;
+        let m = if mp < 10 { mp + 3 } else { mp - 9 };
+        let y = if m <= 2 { y + 1 } else { y };
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        format!("{} {}, {}", months[(m - 1) as usize], d, y)
     }
 
     fn accent(&self) -> egui::Color32 {
@@ -343,7 +418,12 @@ impl BiblioApp {
         // Welcome row
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(egui::RichText::new("Your library").size(30.0).strong());
+                ui.label(egui::RichText::new("YOUR LIBRARY").size(10.5).color(muted).strong());
+                ui.label(
+                    egui::RichText::new("Welcome back")
+                        .font(egui::FontId::new(34.0, crate::fonts::serif()))
+                        .color(accent),
+                );
                 ui.label(
                     egui::RichText::new("Open something to begin, or pick up where you left off.")
                         .size(13.0)
@@ -357,6 +437,17 @@ impl BiblioApp {
                 {
                     self.open_media();
                 }
+                egui::Frame::NONE
+                    .fill(soft)
+                    .corner_radius(egui::CornerRadius::same(20))
+                    .inner_margin(egui::Margin::symmetric(12, 6))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            let (r, _) = ui.allocate_exact_size(egui::vec2(13.0, 13.0), egui::Sense::hover());
+                            crate::icon::paint(ui.painter(), r, crate::icon::Icon::Clock, muted, 1.8);
+                            ui.label(egui::RichText::new(Self::today()).size(12.0).color(muted));
+                        });
+                    });
             });
         });
 
@@ -421,21 +512,21 @@ impl BiblioApp {
             if let Some(pth) = &self.player.path {
                 let name = pth.file_name().and_then(|s| s.to_str()).unwrap_or("media").to_string();
                 any = true;
-                if Self::cover_card(ui, accent, "\u{266B}", &name, &format!("{} chapters", self.player.chapters.len()), "Audiobook") {
+                if Self::cover_card(ui, accent, crate::icon::Icon::Headphones, &name, &format!("{} chapters", self.player.chapters.len()), "Audiobook") {
                     go = Some(Tab::Player);
                 }
             }
             if !self.book.chapters.is_empty() {
                 any = true;
                 let title = self.book.title.clone();
-                if Self::cover_card(ui, accent, "\u{1F4D6}", &title, &format!("{} chapters", self.book.chapters.len()), "Ebook") {
+                if Self::cover_card(ui, accent, crate::icon::Icon::BookOpen, &title, &format!("{} chapters", self.book.chapters.len()), "Ebook") {
                     go = Some(Tab::Reader);
                 }
             }
             if !self.manga.pages.is_empty() {
                 any = true;
                 let title = self.manga.title.clone();
-                if Self::cover_card(ui, accent, "\u{1F5BC}", &title, &format!("{} pages", self.manga.pages.len()), "Manga") {
+                if Self::cover_card(ui, accent, crate::icon::Icon::Image, &title, &format!("{} pages", self.manga.pages.len()), "Manga") {
                     go = Some(Tab::Manga);
                 }
             }
@@ -470,7 +561,7 @@ impl BiblioApp {
         }
     }
 
-    fn cover_card(ui: &mut egui::Ui, accent: egui::Color32, glyph: &str, title: &str, meta: &str, kind: &str) -> bool {
+    fn cover_card(ui: &mut egui::Ui, accent: egui::Color32, icon: crate::icon::Icon, title: &str, meta: &str, kind: &str) -> bool {
         let mut clicked = false;
         let p = ui.visuals().clone();
         egui::Frame::NONE
@@ -481,13 +572,8 @@ impl BiblioApp {
                 ui.set_width(180.0);
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(156.0, 84.0), egui::Sense::hover());
                 ui.painter().rect_filled(rect, egui::CornerRadius::same(10), accent.linear_multiply(0.85));
-                ui.painter().text(
-                    rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    glyph,
-                    egui::FontId::proportional(30.0),
-                    egui::Color32::WHITE,
-                );
+                let ib = egui::Rect::from_center_size(rect.center(), egui::vec2(34.0, 34.0));
+                crate::icon::paint(ui.painter(), ib, icon, egui::Color32::WHITE, 2.2);
                 ui.add_space(8.0);
                 ui.label(egui::RichText::new(kind).size(10.5).color(accent));
                 ui.label(egui::RichText::new(title).size(14.0).strong());
