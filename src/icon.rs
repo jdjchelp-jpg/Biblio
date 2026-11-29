@@ -78,15 +78,34 @@ impl Tab {
 
     pub fn glyph(self, theme: IconTheme) -> &'static str {
         let glyphs: [&str; 6] = match theme {
-            IconTheme::Classic => ["\u{1F4DA}", "\u{25B6}", "\u{1F4D6}", "\u{1F5BC}", "\u{1F4FA}", "\u{2699}"],
+            IconTheme::Classic => [
+                "\u{1F4DA}",
+                "\u{25B6}",
+                "\u{1F4D6}",
+                "\u{1F5BC}",
+                "\u{1F4FA}",
+                "\u{2699}",
+            ],
             IconTheme::Minimal => ["L", ">", "R", "M", "Y", "*"],
-            IconTheme::Rounded => ["\u{25CF}", "\u{25B6}", "\u{25CB}", "\u{25C9}", "\u{25CE}", "\u{2699}"],
-            IconTheme::Outline => ["\u{25A1}", "\u{25B7}", "\u{25A0}", "\u{25A3}", "\u{25B6}", "\u{25CB}"],
-            IconTheme::Neon => ["\u{2726}", "\u{25B6}", "\u{2727}", "\u{25C8}", "\u{25B6}", "\u{2739}"],
+            IconTheme::Rounded => [
+                "\u{25CF}", "\u{25B6}", "\u{25CB}", "\u{25C9}", "\u{25CE}", "\u{2699}",
+            ],
+            IconTheme::Outline => [
+                "\u{25A1}", "\u{25B7}", "\u{25A0}", "\u{25A3}", "\u{25B6}", "\u{25CB}",
+            ],
+            IconTheme::Neon => [
+                "\u{2726}", "\u{25B6}", "\u{2727}", "\u{25C8}", "\u{25B6}", "\u{2739}",
+            ],
             IconTheme::Mono => ["=", ">", "#", "[]", "||", "+"],
-            IconTheme::Pastel => ["\u{2665}", "\u{25B6}", "\u{2661}", "\u{2740}", "\u{266A}", "\u{2699}"],
-            IconTheme::Pixel => ["\u{25A0}", "\u{25B6}", "\u{25A4}", "\u{25A6}", "\u{25AA}", "\u{25AB}"],
-            IconTheme::Retro => ["\u{263B}", "\u{25B6}", "\u{263C}", "\u{263D}", "\u{25B6}", "\u{263E}"],
+            IconTheme::Pastel => [
+                "\u{2665}", "\u{25B6}", "\u{2661}", "\u{2740}", "\u{266A}", "\u{2699}",
+            ],
+            IconTheme::Pixel => [
+                "\u{25A0}", "\u{25B6}", "\u{25A4}", "\u{25A6}", "\u{25AA}", "\u{25AB}",
+            ],
+            IconTheme::Retro => [
+                "\u{263B}", "\u{25B6}", "\u{263C}", "\u{263D}", "\u{25B6}", "\u{263E}",
+            ],
         };
         let idx = match self {
             Tab::Library => 0,

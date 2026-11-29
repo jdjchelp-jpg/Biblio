@@ -43,7 +43,12 @@ pub fn run_bench(paths: &[String]) -> i32 {
                 total_chapters += ch.len();
                 println!("{p}: {} chapters in {:?}", ch.len(), t.elapsed());
                 for c in ch.iter().take(5) {
-                    println!("  [{}] {} @ {}", fmt_time(c.start), c.title, fmt_time(c.end));
+                    println!(
+                        "  [{}] {} @ {}",
+                        fmt_time(c.start),
+                        c.title,
+                        fmt_time(c.end)
+                    );
                 }
             }
             Err(e) => println!("{p}: no chapters ({e})"),

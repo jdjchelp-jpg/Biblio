@@ -13,7 +13,10 @@ pub fn load(path: &Path) -> anyhow::Result<Vec<LoadedChapter>> {
         let is_txt = line.to_ascii_lowercase().starts_with("chapter ");
         if is_md || is_txt {
             if !body.trim().is_empty() {
-                chapters.push(LoadedChapter { title: title.clone(), text: std::mem::take(&mut body) });
+                chapters.push(LoadedChapter {
+                    title: title.clone(),
+                    text: std::mem::take(&mut body),
+                });
             }
             title = line.trim_start_matches('#').trim().to_string();
             if title.is_empty() {
@@ -36,6 +39,10 @@ pub fn auto_chapters(path: &Path) -> anyhow::Result<Vec<Chapter>> {
     Ok(chapters
         .iter()
         .enumerate()
-        .map(|(i, c)| Chapter { title: c.title.clone(), start: i as f64, end: (i + 1) as f64 })
+        .map(|(i, c)| Chapter {
+            title: c.title.clone(),
+            start: i as f64,
+            end: (i + 1) as f64,
+        })
         .collect())
 }

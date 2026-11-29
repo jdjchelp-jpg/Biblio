@@ -41,6 +41,11 @@ impl Book {
             "txt" | "md" => plain::load(path)?,
             _ => anyhow::bail!("unsupported reader format: {ext}"),
         };
-        Ok(Book { title, chapters, current: 0, scroll: 0.0 })
+        Ok(Book {
+            title,
+            chapters,
+            current: 0,
+            scroll: 0.0,
+        })
     }
 }

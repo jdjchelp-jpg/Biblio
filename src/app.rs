@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
-use crate::icon::{IconTheme, Tab, ICON_THEME_COUNT};
+use crate::icon::{ICON_THEME_COUNT, IconTheme, Tab};
 use crate::manga::Manga;
 use crate::media::Player;
 use crate::reader::Book;
-use crate::themes::{Theme, THEME_COUNT};
+use crate::themes::{THEME_COUNT, Theme};
 use crate::youtube::Youtube;
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -19,7 +19,14 @@ struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: 1, icon_theme: 0, font_size: 18.0, last_media: None, last_book: None, last_manga: None }
+        Self {
+            theme: 1,
+            icon_theme: 0,
+            font_size: 18.0,
+            last_media: None,
+            last_book: None,
+            last_manga: None,
+        }
     }
 }
 
@@ -84,11 +91,18 @@ impl BiblioApp {
 
     fn open_media(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
-            .add_filter("Media", &["m4b", "m4a", "mp3", "mp4", "mkv", "mov", "webm", "ogg"])
+            .add_filter(
+                "Media",
+                &["m4b", "m4a", "mp3", "mp4", "mkv", "mov", "webm", "ogg"],
+            )
             .pick_file()
         {
             self.player.load(&path);
-            self.status = format!("Loaded {} ({} chapters)", path.display(), self.player.chapters.len());
+            self.status = format!(
+                "Loaded {} ({} chapters)",
+                path.display(),
+                self.player.chapters.len()
+            );
             self.settings.last_media = Some(path);
             self.tab = Tab::Player;
         }
@@ -165,13 +179,25 @@ impl BiblioApp {
         ui.separator();
         ui.label(format!("Status: {}", self.status));
         if let Some(p) = &self.player.path {
-            ui.label(format!("Media: {} ({} chapters)", p.display(), self.player.chapters.len()));
+            ui.label(format!(
+                "Media: {} ({} chapters)",
+                p.display(),
+                self.player.chapters.len()
+            ));
         }
         if !self.book.chapters.is_empty() {
-            ui.label(format!("Book: {} ({} chapters)", self.book.title, self.book.chapters.len()));
+            ui.label(format!(
+                "Book: {} ({} chapters)",
+                self.book.title,
+                self.book.chapters.len()
+            ));
         }
         if !self.manga.pages.is_empty() {
-            ui.label(format!("Manga: {} ({} pages)", self.manga.title, self.manga.pages.len()));
+            ui.label(format!(
+                "Manga: {} ({} pages)",
+                self.manga.title,
+                self.manga.pages.len()
+            ));
         }
     }
 
@@ -222,29 +248,36 @@ impl BiblioApp {
         });
         ui.separator();
         ui.heading("Chapters");
-        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-            let current = self.player.current_chapter();
-            let labels: Vec<(bool, String)> = self
-                .player
-                .chapters
-                .iter()
-                .enumerate()
-                .map(|(i, ch)| {
-                    (
-                        current == Some(i),
-                        format!("{:>2}. {}  ({})", i + 1, ch.title, crate::util::fmt_time(ch.duration())),
-                    )
-                })
-                .collect();
-            for (i, (sel, label)) in labels.into_iter().enumerate() {
-                if ui.selectable_label(sel, label).clicked() {
-                    self.player.seek_chapter(i);
+        egui::ScrollArea::vertical()
+            .max_height(320.0)
+            .show(ui, |ui| {
+                let current = self.player.current_chapter();
+                let labels: Vec<(bool, String)> = self
+                    .player
+                    .chapters
+                    .iter()
+                    .enumerate()
+                    .map(|(i, ch)| {
+                        (
+                            current == Some(i),
+                            format!(
+                                "{:>2}. {}  ({})",
+                                i + 1,
+                                ch.title,
+                                crate::util::fmt_time(ch.duration())
+                            ),
+                        )
+                    })
+                    .collect();
+                for (i, (sel, label)) in labels.into_iter().enumerate() {
+                    if ui.selectable_label(sel, label).clicked() {
+                        self.player.seek_chapter(i);
+                    }
                 }
-            }
-            if self.player.chapters.is_empty() {
-                ui.label("No chapters found (file may not embed them).");
-            }
-        });
+                if self.player.chapters.is_empty() {
+                    ui.label("No chapters found (file may not embed them).");
+                }
+            });
     }
 
     fn reader_tab(&mut self, ui: &mut egui::Ui) {
@@ -260,23 +293,31 @@ impl BiblioApp {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            egui::ScrollArea::horizontal().id_salt("toc").show(ui, |ui| {
-                for (i, ch) in self.book.chapters.iter().enumerate() {
-                    if ui.selectable_label(self.book.current == i, &ch.title).clicked() {
-                        self.book.current = i;
-                        self.book.scroll = 0.0;
+            egui::ScrollArea::horizontal()
+                .id_salt("toc")
+                .show(ui, |ui| {
+                    for (i, ch) in self.book.chapters.iter().enumerate() {
+                        if ui
+                            .selectable_label(self.book.current == i, &ch.title)
+                            .clicked()
+                        {
+                            self.book.current = i;
+                            self.book.scroll = 0.0;
+                        }
                     }
-                }
-            });
+                });
         });
         ui.separator();
         let idx = self.book.current.min(self.book.chapters.len() - 1);
         let text = self.book.chapters[idx].text.clone();
-        egui::ScrollArea::vertical().id_salt("reader").show(ui, |ui| {
-            ui.add(
-                egui::Label::new(egui::RichText::new(&text).size(self.settings.font_size)).wrap(),
-            );
-        });
+        egui::ScrollArea::vertical()
+            .id_salt("reader")
+            .show(ui, |ui| {
+                ui.add(
+                    egui::Label::new(egui::RichText::new(&text).size(self.settings.font_size))
+                        .wrap(),
+                );
+            });
     }
 
     fn manga_tab(&mut self, ui: &mut egui::Ui) {
@@ -296,33 +337,39 @@ impl BiblioApp {
             if ui.button("Prev").clicked() {
                 self.manga.prev_page();
             }
-            ui.label(format!("Page {} / {}", self.manga.current + 1, self.manga.pages.len()));
+            ui.label(format!(
+                "Page {} / {}",
+                self.manga.current + 1,
+                self.manga.pages.len()
+            ));
             if ui.button("Next").clicked() {
                 self.manga.next_page();
             }
         });
-        egui::ScrollArea::vertical().id_salt("manga").show(ui, |ui| {
-            if let Some(img) = &self.manga.pages[self.manga.current].image {
-                let rgba = img.to_rgba8();
-                let size = [rgba.width() as usize, rgba.height() as usize];
-                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
-                let tex = ui.ctx().load_texture(
-                    &self.manga.pages[self.manga.current].name,
-                    color_image,
-                    egui::TextureOptions::LINEAR,
-                );
-                let max_w = ui.available_width();
-                let mut w = size[0] as f32;
-                let mut h = size[1] as f32;
-                if self.manga.fit_width && w > max_w {
-                    h *= max_w / w;
-                    w = max_w;
+        egui::ScrollArea::vertical()
+            .id_salt("manga")
+            .show(ui, |ui| {
+                if let Some(img) = &self.manga.pages[self.manga.current].image {
+                    let rgba = img.to_rgba8();
+                    let size = [rgba.width() as usize, rgba.height() as usize];
+                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                    let tex = ui.ctx().load_texture(
+                        &self.manga.pages[self.manga.current].name,
+                        color_image,
+                        egui::TextureOptions::LINEAR,
+                    );
+                    let max_w = ui.available_width();
+                    let mut w = size[0] as f32;
+                    let mut h = size[1] as f32;
+                    if self.manga.fit_width && w > max_w {
+                        h *= max_w / w;
+                        w = max_w;
+                    }
+                    ui.image((tex.id(), egui::vec2(w, h)));
+                } else {
+                    ui.label("Page image failed to decode.");
                 }
-                ui.image((tex.id(), egui::vec2(w, h)));
-            } else {
-                ui.label("Page image failed to decode.");
-            }
-        });
+            });
     }
 
     fn youtube_tab(&mut self, ui: &mut egui::Ui) {
@@ -382,7 +429,9 @@ impl BiblioApp {
             });
         self.settings.icon_theme = icon_idx;
         ui.add_space(12.0);
-        ui.add(egui::Slider::new(&mut self.settings.font_size, 12.0..=32.0).text("reader font size"));
+        ui.add(
+            egui::Slider::new(&mut self.settings.font_size, 12.0..=32.0).text("reader font size"),
+        );
         ui.add_space(12.0);
         if ui.button("Save settings").clicked() {
             self.settings.save();
@@ -404,7 +453,10 @@ impl eframe::App for BiblioApp {
         }
         if (self.applied_font - wanted_font).abs() > 0.01 {
             ctx.style_mut_of(egui::Theme::from_dark_mode(true), |s| {
-                s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(wanted_font));
+                s.text_styles.insert(
+                    egui::TextStyle::Body,
+                    egui::FontId::proportional(wanted_font),
+                );
             });
             self.applied_font = wanted_font;
         }

@@ -18,7 +18,13 @@ pub struct Manga {
 
 impl Manga {
     pub fn empty() -> Self {
-        Self { title: String::new(), pages: Vec::new(), current: 0, fit_width: true, double_page: false }
+        Self {
+            title: String::new(),
+            pages: Vec::new(),
+            current: 0,
+            fit_width: true,
+            double_page: false,
+        }
     }
 
     pub fn load(path: &Path) -> anyhow::Result<Manga> {
@@ -37,12 +43,21 @@ impl Manga {
             let file = std::fs::File::open(path)?;
             let mut zip = zip::ZipArchive::new(file)?;
             let mut names: Vec<String> = (0..zip.len())
-                .filter_map(|i| zip.by_index(i).ok().and_then(|f| f.name().ok().map(|n| n.to_string())))
+                .filter_map(|i| {
+                    zip.by_index(i)
+                        .ok()
+                        .and_then(|f| f.name().ok().map(|n| n.to_string()))
+                })
                 .collect();
             names.sort();
             for name in names {
                 let lower = name.to_ascii_lowercase();
-                if lower.ends_with(".png") || lower.ends_with(".jpg") || lower.ends_with(".jpeg") || lower.ends_with(".webp") || lower.ends_with(".gif") {
+                if lower.ends_with(".png")
+                    || lower.ends_with(".jpg")
+                    || lower.ends_with(".jpeg")
+                    || lower.ends_with(".webp")
+                    || lower.ends_with(".gif")
+                {
                     let mut bytes = Vec::new();
                     if let Ok(mut f) = zip.by_name(&name) {
                         let _ = f.read_to_end(&mut bytes);
@@ -57,19 +72,33 @@ impl Manga {
                 .map(|e| e.path())
                 .filter(|p| {
                     let l = p.to_string_lossy().to_ascii_lowercase();
-                    l.ends_with(".png") || l.ends_with(".jpg") || l.ends_with(".jpeg") || l.ends_with(".webp") || l.ends_with(".gif")
+                    l.ends_with(".png")
+                        || l.ends_with(".jpg")
+                        || l.ends_with(".jpeg")
+                        || l.ends_with(".webp")
+                        || l.ends_with(".gif")
                 })
                 .collect();
             entries.sort();
             for p in entries {
-                let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
+                let name = p
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("")
+                    .to_string();
                 let image = image::open(&p).ok();
                 pages.push(Page { name, image });
             }
         } else {
             anyhow::bail!("unsupported manga format: {ext}");
         }
-        Ok(Manga { title, pages, current: 0, fit_width: true, double_page: false })
+        Ok(Manga {
+            title,
+            pages,
+            current: 0,
+            fit_width: true,
+            double_page: false,
+        })
     }
 
     pub fn next_page(&mut self) {

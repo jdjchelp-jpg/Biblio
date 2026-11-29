@@ -40,7 +40,10 @@ impl Youtube {
         let out = cmd.output()?;
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr).to_string();
-            anyhow::bail!("yt-dlp failed: {}", err.lines().last().unwrap_or("unknown error"));
+            anyhow::bail!(
+                "yt-dlp failed: {}",
+                err.lines().last().unwrap_or("unknown error")
+            );
         }
         let url = String::from_utf8_lossy(&out.stdout)
             .lines()

@@ -26,14 +26,25 @@ pub fn load_chapters(path: &Path) -> anyhow::Result<Vec<Chapter>> {
         "m4b" | "m4a" | "mp3" | "mp4" | "mkv" | "mov" | "webm" | "ogg" => ffprobe_chapters(path),
         "epub" => crate::reader::epub::epub_chapters(path),
         "txt" | "md" => crate::reader::plain::auto_chapters(path),
-        "pdf" => Ok(vec![Chapter { title: "Document".to_string(), start: 0.0, end: 0.0 }]),
+        "pdf" => Ok(vec![Chapter {
+            title: "Document".to_string(),
+            start: 0.0,
+            end: 0.0,
+        }]),
         _ => Ok(Vec::new()),
     }
 }
 
 pub fn ffprobe_chapters(path: &Path) -> anyhow::Result<Vec<Chapter>> {
     let out = match Command::new("ffprobe")
-        .args(["-v", "quiet", "-print_format", "json", "-show_chapters", "-show_format"])
+        .args([
+            "-v",
+            "quiet",
+            "-print_format",
+            "json",
+            "-show_chapters",
+            "-show_format",
+        ])
         .arg(path)
         .output()
     {

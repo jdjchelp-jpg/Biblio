@@ -10,10 +10,16 @@ pub fn load(path: &Path) -> anyhow::Result<Vec<LoadedChapter>> {
     ids.sort_unstable();
     for (i, id) in ids.into_iter().enumerate() {
         let text = doc.extract_text(&[id]).unwrap_or_default();
-        chapters.push(LoadedChapter { title: format!("Page {}", i + 1), text });
+        chapters.push(LoadedChapter {
+            title: format!("Page {}", i + 1),
+            text,
+        });
     }
     if chapters.is_empty() {
-        chapters.push(LoadedChapter { title: "Document".to_string(), text: String::new() });
+        chapters.push(LoadedChapter {
+            title: "Document".to_string(),
+            text: String::new(),
+        });
     }
     Ok(chapters)
 }

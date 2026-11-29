@@ -32,7 +32,11 @@ pub fn load(path: &Path) -> anyhow::Result<Vec<LoadedChapter>> {
     let file = std::fs::File::open(path)?;
     let mut zip = zip::ZipArchive::new(file)?;
     let mut names: Vec<String> = (0..zip.len())
-        .filter_map(|i| zip.by_index(i).ok().and_then(|f| f.name().ok().map(|n| n.to_string())))
+        .filter_map(|i| {
+            zip.by_index(i)
+                .ok()
+                .and_then(|f| f.name().ok().map(|n| n.to_string()))
+        })
         .collect();
     names.sort();
 
@@ -64,7 +68,10 @@ pub fn load(path: &Path) -> anyhow::Result<Vec<LoadedChapter>> {
                         let mut href = String::new();
                         for a in e.attributes().flatten() {
                             let key = a.key.local_name();
-                            let val = a.unescape_value().map(|v| v.to_string()).unwrap_or_default();
+                            let val = a
+                                .unescape_value()
+                                .map(|v| v.to_string())
+                                .unwrap_or_default();
                             if key.as_ref() == "id" {
                                 id = val;
                             } else if key.as_ref() == "href" {
@@ -79,7 +86,11 @@ pub fn load(path: &Path) -> anyhow::Result<Vec<LoadedChapter>> {
                     } else if name == "itemref" && in_spine {
                         for a in e.attributes().flatten() {
                             if a.key.local_name().as_ref() == "idref" {
-                                spine_ids.push(a.unescape_value().map(|v| v.to_string()).unwrap_or_default());
+                                spine_ids.push(
+                                    a.unescape_value()
+                                        .map(|v| v.to_string())
+                                        .unwrap_or_default(),
+                                );
                             }
                         }
                     }
@@ -118,10 +129,16 @@ pub fn load(path: &Path) -> anyhow::Result<Vec<LoadedChapter>> {
         if html.is_empty() {
             continue;
         }
-        chapters.push(LoadedChapter { title: format!("Chapter {}", i + 1), text: strip_tags(&html) });
+        chapters.push(LoadedChapter {
+            title: format!("Chapter {}", i + 1),
+            text: strip_tags(&html),
+        });
     }
     if chapters.is_empty() {
-        chapters.push(LoadedChapter { title: "Book".to_string(), text: String::new() });
+        chapters.push(LoadedChapter {
+            title: "Book".to_string(),
+            text: String::new(),
+        });
     }
     Ok(chapters)
 }
@@ -131,6 +148,10 @@ pub fn epub_chapters(path: &Path) -> anyhow::Result<Vec<Chapter>> {
     Ok(ch
         .iter()
         .enumerate()
-        .map(|(i, c)| Chapter { title: c.title.clone(), start: i as f64, end: (i + 1) as f64 })
+        .map(|(i, c)| Chapter {
+            title: c.title.clone(),
+            start: i as f64,
+            end: (i + 1) as f64,
+        })
         .collect())
 }
