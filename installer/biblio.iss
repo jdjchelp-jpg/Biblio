@@ -1,6 +1,6 @@
 ; Biblio Windows installer (Inno Setup 6)
 #define AppName "Biblio"
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 #define AppPublisher "jdjchelp-jpg"
 #define AppExe "biblio.exe"
 

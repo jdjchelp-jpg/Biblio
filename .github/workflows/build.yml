@@ -10,6 +10,8 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -47,5 +49,17 @@ jobs:
         with:
           name: Biblio-Windows
           path: |
+            dist/Biblio-Setup-*.exe
+            dist/Biblio-Portable.zip
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Biblio ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          draft: false
+          files: |
             dist/Biblio-Setup-*.exe
             dist/Biblio-Portable.zip

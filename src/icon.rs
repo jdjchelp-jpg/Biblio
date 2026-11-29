@@ -43,6 +43,15 @@ impl IconTheme {
             IconTheme::Retro => "Retro",
         }
     }
+
+    /// Preferred sidebar icon width so the labels line up across themes.
+    pub fn sidebar_width(self) -> f32 {
+        match self {
+            IconTheme::Minimal | IconTheme::Mono => 56.0,
+            IconTheme::Pixel => 60.0,
+            _ => 68.0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +82,29 @@ impl Tab {
             Tab::Manga => "Manga",
             Tab::Youtube => "YouTube",
             Tab::Settings => "Settings",
+        }
+    }
+
+    pub fn hint(self) -> &'static str {
+        match self {
+            Tab::Library => "Open media, books and manga",
+            Tab::Player => "Audiobooks and audio",
+            Tab::Reader => "Read books chapter by chapter",
+            Tab::Manga => "Browse comic archives",
+            Tab::Youtube => "Play a video by URL",
+            Tab::Settings => "Appearance, fonts and updates",
+        }
+    }
+
+    /// Single-key shortcut shown in the sidebar tooltip.
+    pub fn shortcut(self) -> egui::Key {
+        match self {
+            Tab::Library => egui::Key::Num1,
+            Tab::Player => egui::Key::Num2,
+            Tab::Reader => egui::Key::Num3,
+            Tab::Manga => egui::Key::Num4,
+            Tab::Youtube => egui::Key::Num5,
+            Tab::Settings => egui::Key::Num6,
         }
     }
 

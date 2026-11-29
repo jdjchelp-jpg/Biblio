@@ -5,6 +5,7 @@ mod manga;
 mod media;
 mod reader;
 mod themes;
+mod update;
 mod util;
 mod youtube;
 
